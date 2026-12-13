@@ -1,22 +1,28 @@
 set dotenv-load
 
 deps:
-    docker-compose up
+    docker compose up
 
 full:
-    docker-compose --profile full up --build
+    SPRING_PROFILES_ACTIVE=dev docker compose --profile full up --build
 
 live:
-    docker-compose --profile full --profile live up --build
+    docker compose --profile full --profile live up --build
+
+down:
+    docker compose --profile full --profile live down
 
 build *services:
-    docker-compose --profile full build {{services}}
+    docker compose --profile full build {{services}}
 
-rebuild *services="backend frontend":
-    docker-compose --profile full up -d --build {{services}}
+rebuild *services="backend nginx":
+    docker compose --profile full up -d --build {{services}}
 
 be:
     cd backend && mvn spring-boot:run -Dspring-boot.run.profiles=dev
 
 fe:
-    npx serve frontend -l 1111
+    npx serve frontend -l 4321
+
+redis:
+    docker compose exec -it redis redis-cli

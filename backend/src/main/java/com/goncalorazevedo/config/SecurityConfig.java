@@ -1,5 +1,7 @@
 package com.goncalorazevedo.config;
 
+import com.goncalorazevedo.App;
+import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -52,8 +54,10 @@ public class SecurityConfig {
         return http
                 .cors(Customizer.withDefaults())
                 .authorizeHttpRequests(a -> a
+                        // Otherwise a 404 turns into a 401 when Spring forwards it to /error // this is an LLM line
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/csrf").access(allowlisted)
-                        .requestMatchers(HttpMethod.GET, "/f/{slug}", "/f/{slug}+").permitAll()
+                        .requestMatchers(HttpMethod.GET, App.SLUG_PATH, App.SLUG_PATH + "+").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
                         .anyRequest().access(allowlisted))
                 .oauth2Login(o -> o

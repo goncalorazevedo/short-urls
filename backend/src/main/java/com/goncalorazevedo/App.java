@@ -6,13 +6,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.web.servlet.view.RedirectView;
 
+import java.net.URI;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Map;
@@ -20,12 +21,14 @@ import java.util.Objects;
 
 @SpringBootApplication
 @RestController
-class App {
+public class App {
     private static final String CONSONANTS = "bdfghjklmnprstvz";
     private static final String VOWELS = "aeiou";
     private static final int SYLLABLES = 4;
     private static final int MAX_ATTEMPTS = 5;
     private static final SecureRandom RANDOM = new SecureRandom();
+
+    public static final String SLUG_PATH = "/{slug:(?:[" + CONSONANTS + "][" + VOWELS + "]){" + SYLLABLES + "}}";
 
     // Redis layout: hash "url:{slug}" with fields url, createdBy, createdAt.
     private static final String KEY_PREFIX = "url:";
@@ -33,16 +36,16 @@ class App {
     @Autowired
     StatefulRedisConnection<String, String> redisConnection;
 
-    @GetMapping("/f/{slug}")
-    public RedirectView redirect(@PathVariable("slug") String slug) {
+    @GetMapping(SLUG_PATH)
+    public ResponseEntity<Void> redirect(@PathVariable("slug") String slug) {
         String url = redisConnection.sync().hget(KEY_PREFIX + slug, "url");
         if (url == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
-        return new RedirectView(url);
+        return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(url)).build();
     }
 
-    @GetMapping("/f/{slug}+")
+    @GetMapping(SLUG_PATH + "+")
     public UrlInfo info(@PathVariable("slug") String slug) {
         Map<String, String> entry = redisConnection.sync().hgetall(KEY_PREFIX + slug);
         if (entry.isEmpty()) {
@@ -89,6 +92,6 @@ class App {
     }
 
     public static void main(String[] args) {
-        SpringApplication.run(App.class);
+        SpringApplication.run(App.class, args);
     }
 }

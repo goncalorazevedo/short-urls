@@ -18,6 +18,9 @@ spring:
       redis:
         namespace: "short-urls:session"
 
+server:
+  forward-headers-strategy: framework
+
 app:
   allowed-github-ids: ${ALLOWED_GITHUB_IDS}
   allowed-origins: ${ALLOWED_ORIGINS:http://localhost:4321}
