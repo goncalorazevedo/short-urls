@@ -1,0 +1,41 @@
+spring:
+  application:
+    name: goncalo-short-urls
+  security:
+    oauth2:
+      client:
+        registration:
+          github:
+            clientId: ${GITHUB_CLIENT_ID}
+            clientSecret: ${GITHUB_CLIENT_SECRET}
+  data:
+    redis:
+      url: "${REDIS_URI:redis://localhost:6379}"
+      timeout: 1s
+      connect-timeout: 5s
+  session:
+    data:
+      redis:
+        namespace: "short-urls:session"
+
+app:
+  allowed-github-ids: ${ALLOWED_GITHUB_IDS}
+  allowed-origins: ${ALLOWED_ORIGINS:http://localhost:4321}
+  frontend-url: ${FRONTEND_URL:http://localhost:4321}
+
+management:
+  endpoint.health.probes.enabled: true
+  endpoints.web.exposure.include: health,mappings
+  tracing.sampling.probability: 1.0
+  opentelemetry.tracing.export.otlp.endpoint: ${LGTM_URI:http://localhost:4318}/v1/traces
+  otlp.metrics.export.url: ${LGTM_URI:http://localhost:4318}/v1/metrics
+
+logging:
+  level:
+    io:
+      lettuce.core: DEBUG
+      lettuce.core.protocol: TRACE
+      netty: DEBUG
+    org:
+      springframework:
+        security: TRACE

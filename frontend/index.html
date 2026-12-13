@@ -1,0 +1,272 @@
+<!-- THIS IS VIBE CODED !!!!!! -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Short URLs</title>
+  <style>
+    :root {
+      --bg: #0b0b10; --card: #14141b; --field: #0b0b10; --line: #25252f;
+      --text: #f1f0f6; --muted: #8b8999; --accent: #a78bfa; --on-accent: #0b0b10;
+      --grad: linear-gradient(110deg, #a78bfa, #f472b6 55%, #fbbf24);
+      --error: #fb7185;
+      --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color-scheme: dark;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f6f5fa; --card: #fff; --field: #f6f5fa; --line: #e3e1ec;
+        --text: #16141f; --muted: #6b6880; --accent: #7c3aed; --on-accent: #fff;
+        --grad: linear-gradient(110deg, #7c3aed, #db2777 55%, #ea580c);
+        --error: #be123c;
+        color-scheme: light;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; color: var(--text);
+      background: radial-gradient(60rem 30rem at 50% -10rem, color-mix(in srgb, var(--accent) 18%, transparent), transparent) var(--bg);
+      font: 16px/1.5 system-ui, -apple-system, sans-serif;
+      display: flex; justify-content: center; padding: 56px 16px;
+    }
+    main { width: 100%; max-width: 560px; display: grid; gap: 16px; align-content: start; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+    h1 { margin: 0; font-size: 2rem; letter-spacing: -.03em; }
+    .grad { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    h2 { margin: 0 0 12px; font: 600 .75rem/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+    form { display: flex; gap: 8px; }
+    input {
+      flex: 1; min-width: 0; padding: 11px 13px; font: inherit; color: inherit;
+      background: var(--field); border: 1px solid var(--line); border-radius: 10px;
+    }
+    input:focus { outline: none; border-color: var(--accent); }
+    #slug { font-family: var(--mono); }
+
+    button, .btn {
+      padding: 11px 18px; font: inherit; font-weight: 600; border: 0; border-radius: 10px;
+      background: var(--accent); color: var(--on-accent); cursor: pointer; white-space: nowrap; text-decoration: none;
+    }
+    button:hover, .btn:hover { filter: brightness(1.1); }
+    button:disabled { opacity: .6; cursor: default; }
+    button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+    .btn-icon { display: inline-flex; align-items: center; gap: 8px; }
+
+    .user { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: .9rem; }
+    .user img { width: 28px; height: 28px; border-radius: 50%; }
+    .user button { padding: 7px 12px; font-size: .85rem; }
+
+    .result {
+      margin-top: 14px; display: flex; gap: 8px; align-items: center;
+      padding: 12px 12px 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--field);
+    }
+    .result a { flex: 1; min-width: 0; text-decoration: none; font-family: var(--mono); overflow-wrap: anywhere; }
+    .result .host { color: var(--muted); font-size: .85rem; }
+    .result .slug { font-size: 1.35rem; font-weight: 600; }
+
+    dl { margin: 14px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: .92rem; }
+    dt { color: var(--muted); }
+    dd { margin: 0; overflow-wrap: anywhere; }
+
+    .msg { margin: 12px 0 0; font-size: .9rem; }
+    .msg.error { color: var(--error); }
+
+    .login { text-align: center; padding: 28px 20px; }
+    .login h2 { margin-bottom: 18px; }
+    .login .msg { margin: 0 0 14px; }
+
+    [hidden] { display: none !important; }
+    @media (max-width: 480px) { form { flex-direction: column; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>short<span class="grad">.urls</span></h1>
+    <div id="auth"></div>
+  </header>
+
+  <section class="card" id="create-card" hidden>
+    <h2>Shorten</h2>
+    <form id="create-form">
+      <input id="url" type="url" placeholder="https://example.com/a/very/long/path" required>
+      <button type="submit">Shorten</button>
+    </form>
+    <div class="result" id="result" hidden>
+      <a id="short-link" target="_blank" rel="noopener"></a>
+      <button class="ghost" id="copy" type="button">Copy</button>
+    </div>
+    <p class="msg" id="create-msg" hidden></p>
+  </section>
+
+  <section class="card" id="lookup-card">
+    <h2>Look up</h2>
+    <form id="lookup-form">
+      <input id="slug" placeholder="bakorime or a full short URL" required>
+      <button type="submit">Look up</button>
+    </form>
+    <dl id="info" hidden></dl>
+    <p class="msg" id="lookup-msg" hidden></p>
+  </section>
+
+  <section class="card login" id="login-card" hidden>
+    <h2>Sign in to create links</h2>
+    <p class="msg" id="login-msg" hidden></p>
+    <a class="btn btn-icon" id="login">
+      <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" fill="currentColor">
+        <path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/>
+      </svg>
+      Sign in with GitHub
+    </a>
+  </section>
+</main>
+
+<script>
+  // Backend base URL. Local dev (page on :4321) talks to the backend on :8080;
+  // anywhere else assumes the backend sits behind the same domain (e.g. k3s ingress).
+  // Override with ?api=... if needed.
+  const API = new URLSearchParams(location.search).get('api')
+    || (location.port === '4321' ? `${location.protocol}//${location.hostname}:8080` : '');
+  const $ = (id) => document.getElementById(id);
+
+  function show(el, text, kind) {
+    el.textContent = text;
+    el.className = 'msg' + (kind ? ' ' + kind : '');
+    el.hidden = !text;
+  }
+
+  async function api(path, opts = {}) {
+    const res = await fetch(API + path, { credentials: 'include', ...opts });
+    if (!res.ok) {
+      let detail = '';
+      try { detail = (await res.json()).message || ''; } catch {}
+      const err = new Error(detail || `HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
+    return res;
+  }
+
+  async function csrfHeaders() {
+    const { headerName, token } = await (await api('/csrf')).json();
+    return { [headerName]: token };
+  }
+
+  // --- Auth ---------------------------------------------------------------
+  async function loadUser() {
+    $('login').href = API + '/oauth2/authorization/github';
+    if (new URLSearchParams(location.search).get('login') === 'denied') {
+      show($('login-msg'), 'That GitHub account is not allowed.', 'error');
+    }
+    try {
+      const me = await (await api('/me')).json();
+      $('auth').innerHTML = '';
+      const box = document.createElement('div');
+      box.className = 'user';
+      if (me.avatarUrl) {
+        const img = document.createElement('img');
+        img.src = me.avatarUrl; img.alt = '';
+        box.append(img);
+      }
+      const name = document.createElement('span');
+      name.textContent = me.login;
+      const out = document.createElement('button');
+      out.className = 'ghost'; out.textContent = 'Sign out';
+      out.onclick = logout;
+      box.append(name, out);
+      $('auth').append(box);
+      $('create-card').hidden = false;
+      $('login-card').hidden = true;
+    } catch (e) {
+      $('create-card').hidden = true;
+      $('login-card').hidden = false;
+      if (e.status !== 401 && e.status !== 403) {
+        show($('login-msg'), `Can't reach the backend at ${API || location.origin} (${e.message}).`, 'error');
+      }
+    }
+  }
+
+  async function logout() {
+    try {
+      await api('/logout', { method: 'POST', headers: await csrfHeaders() });
+    } finally {
+      location.href = location.pathname;
+    }
+  }
+
+  // --- Create -------------------------------------------------------------
+  $('create-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const btn = ev.submitter;
+    btn.disabled = true;
+    show($('create-msg'), '');
+    $('result').hidden = true;
+    try {
+      const res = await api('/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
+        body: JSON.stringify({ url: $('url').value.trim() }),
+      });
+      const slug = (await res.text()).trim();
+      const base = `${API || location.origin}/f/`;
+      const link = $('short-link');
+      link.href = base + slug;
+      const host = document.createElement('span');
+      host.className = 'host'; host.textContent = base.replace(/^https?:\/\//, '');
+      const s = document.createElement('span');
+      s.className = 'slug grad'; s.textContent = slug;
+      link.replaceChildren(host, s);
+      $('result').hidden = false;
+      $('url').value = '';
+    } catch (e) {
+      const msg = e.status === 400 ? 'That URL was rejected (must be http/https with a host).'
+                : e.status === 401 || e.status === 403 ? 'Your session expired. Please sign in again.'
+                : `Could not create link: ${e.message}`;
+      show($('create-msg'), msg, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText($('short-link').href);
+      $('copy').textContent = 'Copied ✓';
+      setTimeout(() => ($('copy').textContent = 'Copy'), 1500);
+    } catch {
+      show($('create-msg'), 'Copy failed. Select the link and copy it manually.', 'error');
+    }
+  });
+
+  // --- Lookup -------------------------------------------------------------
+  $('lookup-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const raw = $('slug').value.trim();
+    // Accept a bare slug or a full short URL like http://host/f/abc or .../f/abc+
+    const slug = raw.replace(/\/+$/, '').split('/').pop().replace(/\+$/, '');
+    show($('lookup-msg'), '');
+    $('info').hidden = true;
+    try {
+      const info = await (await api(`/f/${encodeURIComponent(slug)}+`)).json();
+      const rows = [
+        ['URL', info.url],
+        ['Created', new Date(info.creationDate).toLocaleString()],
+        ['By', info.createdBy],
+      ];
+      $('info').replaceChildren(...rows.flatMap(([k, v]) => {
+        const dt = document.createElement('dt'); dt.textContent = k;
+        const dd = document.createElement('dd'); dd.textContent = v;
+        return [dt, dd];
+      }));
+      $('info').hidden = false;
+    } catch (e) {
+      show($('lookup-msg'), e.status === 404 ? `No link found for "${slug}".` : `Lookup failed: ${e.message}`, 'error');
+    }
+  });
+
+  loadUser();
+</script>
+</body>
+</html>
