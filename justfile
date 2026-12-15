@@ -26,3 +26,7 @@ fe:
 
 redis:
     docker compose exec -it redis redis-cli
+
+# e.g. just tf plan
+tf *args:
+    terraform -chdir=infra {{args}}

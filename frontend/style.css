@@ -1,5 +1,6 @@
 :root {
   color-scheme: light dark;
+  --button: light-dark(#f0f0f0, #262626);
   --text: light-dark(#1a1a1a, #eee);
   --muted: light-dark(#666, #999);
   --line: light-dark(#ccc, #444);
@@ -21,7 +22,11 @@ input, button {
   background: none; border: 1px solid var(--line); border-radius: 4px;
 }
 input { flex: 1; min-width: 0; }
-button { cursor: pointer; white-space: nowrap; }
+#create-form { flex-wrap: wrap; }
+#url { flex-basis: 100%; }
+#create-form label { flex-basis: 100%; text-align: center; color: var(--muted); }
+input[type="checkbox"] { flex: none; margin: 0 .25rem 0 0; }
+button { background: var(--button); cursor: pointer; white-space: nowrap; }
 button:hover { border-color: var(--text); }
 button:disabled { opacity: .5; cursor: default; }
 #result { justify-content: space-between; margin-top: .75rem; }

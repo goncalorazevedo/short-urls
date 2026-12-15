@@ -1,7 +1,7 @@
 package com.goncalorazevedo;
 
+import io.lettuce.core.HSetExArgs;
 import io.lettuce.core.api.StatefulRedisConnection;
-import io.lettuce.core.api.sync.RedisCommands;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -15,7 +15,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 
@@ -28,10 +31,14 @@ public class App {
     private static final int MAX_ATTEMPTS = 5;
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    public static final String SLUG_PATH = "/{slug:(?:[" + CONSONANTS + "][" + VOWELS + "]){" + SYLLABLES + "}}";
+    // Covers generated and custom slugs, minus the paths the app itself uses. Keep in sync with nginx.conf.
+    public static final String SLUG_REGEX =
+            "(?!(?:me|csrf|create|login|logout|oauth2|error|actuator)$)[a-z0-9-]{1,32}";
+    public static final String SLUG_PATH = "/{slug:" + SLUG_REGEX + "}";
 
-    // Redis layout: hash "url:{slug}" with fields url, createdBy, createdAt.
+    // Redis layout: hash "url:{slug}" with fields url, createdBy, createdAt, expiresAt.
     private static final String KEY_PREFIX = "url:";
+    private static final Duration TEMPORARY_TTL = Duration.ofHours(24);
 
     @Autowired
     StatefulRedisConnection<String, String> redisConnection;
@@ -51,7 +58,12 @@ public class App {
         if (entry.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
-        return new UrlInfo(entry.get("url"), Instant.parse(entry.get("createdAt")), entry.get("createdBy"));
+        String expiresAt = entry.get("expiresAt");
+        return new UrlInfo(
+                entry.get("url"),
+                Instant.parse(entry.get("createdAt")),
+                entry.get("createdBy"),
+                expiresAt == null ? null : Instant.parse(expiresAt));
     }
 
     @GetMapping("/me")
@@ -68,18 +80,35 @@ public class App {
 
     @PostMapping("/create")
     public String create(@AuthenticationPrincipal OAuth2User user, @RequestBody UrlDto urlDto) {
-        RedisCommands<String, String> redis = redisConnection.sync();
+        if (urlDto.slug() != null) {
+            if (!save(urlDto.slug(), urlDto, user)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Slug is already taken");
+            }
+            return urlDto.slug();
+        }
         for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
             String slug = newSlug();
-            String key = KEY_PREFIX + slug;
-            if (redis.hsetnx(key, "url", urlDto.url().toString())) {
-                redis.hset(key, Map.of(
-                        "createdBy", Objects.requireNonNullElse(user.getAttribute("login"), user.getName()),
-                        "createdAt", Instant.now().toString()));
+            if (save(slug, urlDto, user)) {
                 return slug;
             }
         }
         throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Could not allocate a unique slug");
+    }
+
+    /** Returns false, leaving the existing link untouched, if the slug is taken. */
+    private boolean save(String slug, UrlDto urlDto, OAuth2User user) {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+        Map<String, String> fields = new HashMap<>(Map.of(
+                "url", urlDto.url().toString(),
+                "createdBy", Objects.requireNonNullElse(user.getAttribute("login"), user.getName()),
+                "createdAt", now.toString()));
+        HSetExArgs args = new HSetExArgs().fnx();
+        if (urlDto.temporary()) {
+            Instant expiresAt = now.plus(TEMPORARY_TTL);
+            fields.put("expiresAt", expiresAt.toString());
+            args.pxAt(expiresAt);
+        }
+        return redisConnection.sync().hsetex(KEY_PREFIX + slug, args, fields) == 1;
     }
 
     static String newSlug() {

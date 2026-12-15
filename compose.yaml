@@ -14,7 +14,7 @@ services:
       start_period: 60s
 
   redis:
-    image: redis:alpine3.22
+    image: redis:8-alpine3.22
     ports:
       - "127.0.0.1:6379:6379"
     volumes:

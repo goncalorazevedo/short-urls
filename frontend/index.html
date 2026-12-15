@@ -20,7 +20,9 @@
   <section id="create" hidden>
     <form id="create-form">
       <input id="url" aria-label="URL to shorten" type="url" placeholder="https://example.com/long/path" required>
+      <input id="custom-slug" aria-label="Custom short link (optional)" placeholder="Custom name (optional)" pattern="[a-z0-9\-]{1,32}" maxlength="32" title="Lowercase letters, numbers and hyphens" autocapitalize="none" autocomplete="off">
       <button>Shorten</button>
+      <label><input id="temporary" type="checkbox"> Temporary (expires in 24 hours)</label>
     </form>
     <div id="result" hidden>
       <a id="short-link" target="_blank" rel="noopener"></a>
@@ -43,6 +45,7 @@
       <dt>URL</dt><dd id="info-url"></dd>
       <dt>Created</dt><dd id="info-created"></dd>
       <dt>By</dt><dd id="info-by"></dd>
+      <dt id="info-expires-label">Expires</dt><dd id="info-expires"></dd>
     </dl>
     <p class="error" id="lookup-msg" role="status" hidden></p>
   </section>
@@ -106,10 +109,15 @@
     showError('create-msg');
     $('result').hidden = true;
     try {
-      const slug = (await (await post('/create', { url: $('url').value.trim() })).text()).trim();
+      const slug = (await (await post('/create', {
+        url: $('url').value.trim(),
+        slug: $('custom-slug').value || null,
+        temporary: $('temporary').checked,
+      })).text()).trim();
       $('short-link').href = $('short-link').textContent = `${BASE}/${slug}`;
       $('result').hidden = false;
-      $('url').value = '';
+      $('url').value = $('custom-slug').value = '';
+      $('temporary').checked = false;
     } catch (e) {
       if (isAuthError(e)) {
         // Swaps the form for the sign-in link; the message shows in whichever is visible.
@@ -117,8 +125,10 @@
         showError('login-msg', 'Your session expired. Please sign in again.');
         showError('create-msg', 'Your session expired. Please sign in again.');
       } else {
-        showError('create-msg', e.status === 400
-          ? 'That URL was rejected (must be http/https with a host).'
+        showError('create-msg', e.status === 409
+          ? 'That custom name is already taken.'
+          : e.status === 400
+          ? 'Rejected: the URL must be http/https with a host, and some custom names are reserved.'
           : `Could not create link: ${e.message}`);
       }
     } finally {
@@ -147,6 +157,8 @@
       $('info-url').textContent = info.url;
       $('info-created').textContent = new Date(info.creationDate).toLocaleString();
       $('info-by').textContent = info.createdBy;
+      $('info-expires-label').hidden = $('info-expires').hidden = !info.expiresAt;
+      $('info-expires').textContent = info.expiresAt ? new Date(info.expiresAt).toLocaleString() : '';
       $('info').hidden = false;
     } catch (e) {
       showError('lookup-msg', e.status === 404 ? `No link found for "${slug}".` : `Lookup failed: ${e.message}`);

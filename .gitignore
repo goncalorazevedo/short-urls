@@ -8,3 +8,10 @@ target/
 .mcp.json
 backend/.classpath
 backend/.project
+
+# Terraform state contains the tunnel token
+infra/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
