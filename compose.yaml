@@ -15,6 +15,7 @@ services:
 
   redis:
     image: redis:8-alpine3.22
+    command: ["redis-server", "--appendonly", "yes"]
     ports:
       - "127.0.0.1:6379:6379"
     volumes:

@@ -10,6 +10,7 @@ services:
     image: ghcr.io/goncalorazevedo/short-urls-frontend:${TAG:-latest}
     build: !reset null
     profiles: !reset []
+    ports: !reset []
 
   cloudflared:
     image: cloudflare/cloudflared:latest
