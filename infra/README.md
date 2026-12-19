@@ -11,8 +11,8 @@ curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
     "https://api.cloudflare.com/client/v4/zones?name=example.com" \
     | jq '.result[] | {zone_id: .id, account_id: .account.id}'
 ```
+Set them as `TF_VAR_zone_id` and `TF_VAR_account_id` in `.env`. `TF_VAR_hostname` defaults to `PUBLIC_DOMAIN`.
 
-   Set them as `TF_VAR_zone_id` and `TF_VAR_account_id` in `.env`. `TF_VAR_hostname` defaults to `PUBLIC_DOMAIN`.
 3. `just tf init`, then `just tf apply`.
 4. Set `CLOUDFLARE_TUNNEL_TOKEN` in `.env` to the output of `just tf output -raw tunnel_token`.
 
