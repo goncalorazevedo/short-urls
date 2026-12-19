@@ -27,7 +27,10 @@ deploy := "docker compose -f compose.yaml -f compose.deploy.yaml"
 
 live:
     {{deploy}} pull
-    {{deploy}} up
+    {{deploy}} up -d
+
+live-logs *services:
+    {{deploy}} logs -f {{services}}
 
 live-down:
     {{deploy}} down

@@ -1,20 +1,32 @@
 # Layered on top of compose.yaml for the live host:
 #   docker compose -f compose.yaml -f compose.deploy.yaml ...
 services:
+  lgtm:
+    restart: unless-stopped
+
+  redis:
+    restart: unless-stopped
+
   backend:
     image: ghcr.io/goncalorazevedo/short-urls-backend:${TAG:-latest}
     build: !reset null
     profiles: !reset []
+    restart: unless-stopped
+    depends_on:
+      lgtm:
+        condition: service_started
 
   nginx:
     image: ghcr.io/goncalorazevedo/short-urls-frontend:${TAG:-latest}
     build: !reset null
     profiles: !reset []
     ports: !reset []
+    restart: unless-stopped
 
   cloudflared:
     image: cloudflare/cloudflared:latest
     command: tunnel --no-autoupdate run
+    restart: unless-stopped
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
     depends_on:
