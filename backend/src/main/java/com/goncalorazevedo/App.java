@@ -1,6 +1,9 @@
 package com.goncalorazevedo;
 
 import io.lettuce.core.HSetExArgs;
+import io.lettuce.core.RedisFuture;
+import io.lettuce.core.ScanArgs;
+import io.lettuce.core.ScanIterator;
 import io.lettuce.core.api.StatefulRedisConnection;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringApplication;
@@ -18,9 +21,15 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 @SpringBootApplication
 @RestController
@@ -33,7 +42,7 @@ public class App {
 
     // Covers generated and custom slugs, minus the paths the app itself uses. Keep in sync with nginx.conf.
     public static final String SLUG_REGEX =
-            "(?!(?:me|csrf|create|login|logout|oauth2|error|actuator)$)[a-z0-9-]{1,32}";
+            "(?!(?:me|csrf|create|links|login|logout|oauth2|error|actuator)$)[a-z0-9-]{1,32}";
     public static final String SLUG_PATH = "/{slug:" + SLUG_REGEX + "}";
 
     // Redis layout: hash "url:{slug}" with fields url, createdBy, createdAt, expiresAt.
@@ -64,6 +73,36 @@ public class App {
                 Instant.parse(entry.get("createdAt")),
                 entry.get("createdBy"),
                 expiresAt == null ? null : Instant.parse(expiresAt));
+    }
+
+    @GetMapping("/links")
+    public List<LinkSummary> links() throws InterruptedException {
+        var keys = ScanIterator.scan(redisConnection.sync(), ScanArgs.Builder.matches(KEY_PREFIX + "*").limit(500));
+        List<Map.Entry<String, RedisFuture<Map<String, String>>>> pending = new ArrayList<>();
+        while (keys.hasNext()) {
+            String key = keys.next();
+            pending.add(Map.entry(key.substring(KEY_PREFIX.length()), redisConnection.async().hgetall(key)));
+        }
+        List<LinkSummary> links = new ArrayList<>();
+        for (var p : pending) {
+            Map<String, String> entry;
+            try {
+                entry = p.getValue().get(5, TimeUnit.SECONDS);
+            } catch (ExecutionException | TimeoutException e) {
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Could not read links", e);
+            }
+            // Skips links that expired between the SCAN and the HGETALL
+            if (entry.isEmpty()) continue;
+            String expiresAt = entry.get("expiresAt");
+            links.add(new LinkSummary(
+                    p.getKey(),
+                    entry.get("url"),
+                    Instant.parse(entry.get("createdAt")),
+                    entry.get("createdBy"),
+                    expiresAt == null ? null : Instant.parse(expiresAt)));
+        }
+        links.sort(Comparator.comparing(LinkSummary::creationDate).reversed());
+        return links;
     }
 
     @GetMapping("/me")

@@ -49,6 +49,15 @@
     </dl>
     <p class="error" id="lookup-msg" role="status" hidden></p>
   </section>
+
+  <section id="links" hidden>
+    <button id="links-toggle" aria-expanded="false">Show all links</button>
+    <div id="links-body" hidden>
+      <p class="muted" id="links-empty" hidden>No links yet.</p>
+      <ul id="links-list"></ul>
+    </div>
+    <p class="error" id="links-msg" role="status" hidden></p>
+  </section>
 </main>
 
 <script>
@@ -90,9 +99,61 @@
     } catch (e) {
       if (!isAuthError(e)) showError('login-msg', `Can't reach the backend at ${BASE} (${e.message}).`);
     }
-    $('auth').hidden = $('create').hidden = !me;
+    $('auth').hidden = $('create').hidden = $('links').hidden = !me;
     $('signin').hidden = !!me;
   }
+
+  async function loadLinks() {
+    showError('links-msg');
+    try {
+      const links = await (await api('/links')).json();
+      $('links-list').replaceChildren(...links.map((l) => {
+        const li = document.createElement('li');
+        const line = (className, child) => {
+          const div = Object.assign(document.createElement('div'), { className });
+          div.append(child);
+          return div;
+        };
+        const link = (href, text) => Object.assign(document.createElement('a'), {
+          href, textContent: text, target: '_blank', rel: 'noopener',
+        });
+        const meta = document.createElement('small');
+        meta.textContent = [
+          l.createdBy,
+          new Date(l.creationDate).toLocaleString(),
+          l.expiresAt && `expires ${new Date(l.expiresAt).toLocaleString()}`,
+        ].filter(Boolean).join(' · ');
+        li.append(
+          line('link-slug', link(`${BASE}/${l.slug}`, l.slug)),
+          line('link-url muted', link(l.url, l.url)),
+          line('muted', meta));
+        return li;
+      }));
+      $('links-empty').hidden = links.length > 0;
+      return true;
+    } catch (e) {
+      showError('links-msg', `Could not load links: ${e.message}`);
+      return false;
+    }
+  }
+
+  // Links load only on demand, and again each time the list is opened
+  $('links-toggle').onclick = async () => {
+    const btn = $('links-toggle');
+    if (!$('links-body').hidden) {
+      $('links-body').hidden = true;
+      btn.textContent = 'Show all links';
+      btn.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    btn.disabled = true;
+    if (await loadLinks()) {
+      $('links-body').hidden = false;
+      btn.textContent = 'Hide links';
+      btn.setAttribute('aria-expanded', 'true');
+    }
+    btn.disabled = false;
+  };
 
   $('logout').onclick = async () => {
     try {
@@ -118,6 +179,7 @@
       $('result').hidden = false;
       $('url').value = $('custom-slug').value = '';
       $('temporary').checked = false;
+      if (!$('links-body').hidden) loadLinks();
     } catch (e) {
       if (isAuthError(e)) {
         // Swaps the form for the sign-in link; the message shows in whichever is visible.
