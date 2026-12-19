@@ -1,0 +1,21 @@
+# Layered on top of compose.yaml for the live host:
+#   docker compose -f compose.yaml -f compose.deploy.yaml ...
+services:
+  backend:
+    image: ghcr.io/goncalorazevedo/short-urls-backend:${TAG:-latest}
+    build: !reset null
+    profiles: !reset []
+
+  nginx:
+    image: ghcr.io/goncalorazevedo/short-urls-frontend:${TAG:-latest}
+    build: !reset null
+    profiles: !reset []
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+    depends_on:
+      nginx:
+        condition: service_healthy
