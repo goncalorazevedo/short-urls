@@ -1,6 +1,7 @@
 # short-urls
 
 [![images](https://github.com/goncalorazevedo/short-urls/actions/workflows/images.yml/badge.svg)](https://github.com/goncalorazevedo/short-urls/actions/workflows/images.yml)
+[![test](https://github.com/goncalorazevedo/short-urls/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/goncalorazevedo/short-urls/actions/workflows/test.yml?query=branch%3Amain)
 
 A self-hosted URL shortener with pronounceable links like `/bakomitu`. Add `+` to a link to see its details. Only allowlisted GitHub accounts can create links, which can have a custom name and can expire after 24 hours.
 
