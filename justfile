@@ -19,15 +19,15 @@ build *services:
 rebuild *services="backend nginx":
     docker compose --profile full up -d --build {{services}}
 
+down:
+    docker compose --profile full down
+
 # Deployment
 deploy := "docker compose -f compose.yaml -f compose.deploy.yaml"
 
 live:
     {{deploy}} pull
     {{deploy}} up
-
-down:
-    docker compose --profile full down
 
 live-down:
     {{deploy}} down
