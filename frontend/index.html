@@ -82,14 +82,15 @@
     return res;
   }
 
-  async function post(path, body) {
+  async function send(method, path, body) {
     const { headerName, token } = await (await api('/csrf')).json();
     return api(path, {
-      method: 'POST',
+      method,
       headers: { 'Content-Type': 'application/json', [headerName]: token },
       body: body && JSON.stringify(body),
     });
   }
+  const post = (path, body) => send('POST', path, body);
 
   async function loadUser() {
     let me;
@@ -123,10 +124,15 @@
           new Date(l.creationDate).toLocaleString(),
           l.expiresAt && `expires ${new Date(l.expiresAt).toLocaleString()}`,
         ].filter(Boolean).join(' · ');
-        li.append(
+        const details = document.createElement('div');
+        details.append(
           line('link-slug', link(`${BASE}/${l.slug}`, l.slug)),
           line('link-url muted', link(l.url, l.url)),
           line('muted', meta));
+        const del = Object.assign(document.createElement('button'), { textContent: 'Delete' });
+        del.setAttribute('aria-label', `Delete ${l.slug}`);
+        del.onclick = () => deleteLink(l.slug, del);
+        li.append(details, del);
         return li;
       }));
       $('links-empty').hidden = links.length > 0;
@@ -135,6 +141,25 @@
       showError('links-msg', `Could not load links: ${e.message}`);
       return false;
     }
+  }
+
+  async function deleteLink(slug, btn) {
+    if (!confirm(`Delete ${BASE}/${slug}? It will stop redirecting.`)) return;
+    btn.disabled = true;
+    showError('links-msg');
+    try {
+      await send('DELETE', `/${encodeURIComponent(slug)}`);
+    } catch (e) {
+      // 404: it expired or someone else deleted it; reloading drops it from the list either way
+      if (e.status !== 404) {
+        btn.disabled = false;
+        showError('links-msg', isAuthError(e)
+          ? 'Your session expired. Please sign in again.'
+          : `Could not delete link: ${e.message}`);
+        return;
+      }
+    }
+    await loadLinks();
   }
 
   // Links load only on demand, and again each time the list is opened

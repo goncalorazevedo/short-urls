@@ -75,6 +75,14 @@ public class App {
                 expiresAt == null ? null : Instant.parse(expiresAt));
     }
 
+    @DeleteMapping(SLUG_PATH)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable("slug") String slug) {
+        if (redisConnection.sync().del(KEY_PREFIX + slug) == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+    }
+
     @GetMapping("/links")
     public List<LinkSummary> links() throws InterruptedException {
         var keys = ScanIterator.scan(redisConnection.sync(), ScanArgs.Builder.matches(KEY_PREFIX + "*").limit(500));
